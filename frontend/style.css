@@ -1,0 +1,5 @@
+:root { font: 18px system-ui, sans-serif; color: #172d40; background: #edf3f8; }
+main { max-width: 38rem; margin: 4rem auto; padding: 2rem; background: white; border-radius: 1rem; }
+h1 { margin-top: 0; }
+li { padding: .5rem 0; }
+#status:empty { display: none; }

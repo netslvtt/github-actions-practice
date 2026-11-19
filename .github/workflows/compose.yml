@@ -1,0 +1,61 @@
+name: Compose integration test
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: practice-compose
+  cancel-in-progress: false
+
+jobs:
+  compose:
+    runs-on: [self-hosted, Windows, X64, practice-docker]
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      COMPOSE_PROJECT_NAME: ghpractice-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare Compose environment
+        env:
+          PRACTICE_DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          if ($env:PRACTICE_DB_PASSWORD -cnotmatch '^[a-f0-9]{32}$') { throw 'Set DB_PASSWORD to 32 lowercase hexadecimal characters' }
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          @('DB_USER=app', "DB_PASSWORD=$env:PRACTICE_DB_PASSWORD", 'DB_NAME=appdb') | Set-Content .env
+          @('DB_USER=app', 'DB_PASSWORD=***', 'DB_NAME=appdb') | Set-Content evidence/.env
+      - name: Build and start Compose
+        run: |
+          docker compose -f docker-compose.yml -f compose.ci.yml config -q
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          docker compose -f docker-compose.yml -f compose.ci.yml up -d --build --wait --wait-timeout 90
+      - name: Compare PostgreSQL, API and browser
+        run: ./scripts/integration.ps1
+      - name: Collect Docker logs and status
+        if: always()
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          docker compose -f docker-compose.yml -f compose.ci.yml ps -a | Tee-Object evidence/docker-status.txt
+          docker compose -f docker-compose.yml -f compose.ci.yml logs --no-color 2>&1 | Out-File evidence/docker-logs.txt
+          if (!(Test-Path evidence/test-report.md)) { 'Integration test did not complete. See workflow logs.' | Set-Content evidence/test-report.md }
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-evidence
+          path: evidence/
+          include-hidden-files: true
+          retention-days: 14
+      - name: Clean up CI stack and credentials
+        if: always()
+        run: |
+          try { docker compose -f docker-compose.yml -f compose.ci.yml down -v }
+          finally { Remove-Item -LiteralPath .env -ErrorAction SilentlyContinue }
