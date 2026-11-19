@@ -4,7 +4,7 @@ $compose = @('compose','-f','docker-compose.yml','-f','compose.ci.yml')
 $endpoint = docker @compose port app 8080
 $base = "http://$endpoint"
 $rows = docker @compose exec -T db psql -v ON_ERROR_STOP=1 -U app -d appdb -Atc 'SELECT json_agg(items ORDER BY id) FROM items;'
-$expected = @($rows | ConvertFrom-Json)
+$expected = @(($rows -join [Environment]::NewLine) | ConvertFrom-Json)
 if ($expected.Count -ne 2) { throw 'Expected two seeded database rows' }
 
 $items = $null
