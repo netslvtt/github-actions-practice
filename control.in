@@ -1,0 +1,8 @@
+Package: syspulse
+Version: @VERSION@
+Architecture: amd64
+Section: utils
+Priority: optional
+Maintainer: SysPulse Lab <lab@example.org>
+Description: System health snapshot
+ Reports uptime, load averages and memory information from /proc.
