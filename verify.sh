@@ -1,5 +1,5 @@
 set -euo pipefail
-docker run -d --name nexus -p 127.0.0.1:8081:8081 sonatype/nexus3:latest
+docker run -d --name nexus -p 127.0.0.1:8081:8081 sonatype/nexus3:3.70.1
 base=http://127.0.0.1:8081
 for i in {1..100}; do
   if curl -fs "$base/service/rest/v1/status"; then break; fi
@@ -30,4 +30,5 @@ syspulse --version
 test "$(syspulse --version)" = "syspulse $VER"
 CHECK
 done
+
 
