@@ -5,7 +5,7 @@
 ## Подготовка Nexus 3
 В изолированной учебной сети выполните на сервере с Docker
 
-    docker run -d --name nexus -p 8081:8081 -v nexus-data:/nexus-data sonatype/nexus3:3
+    docker run -d --name nexus -p 8081:8081 -v nexus-data:/nexus-data sonatype/nexus3:latest
 
 После запуска прочитайте начальный пароль командой docker exec nexus cat /nexus-data/admin.password. Войдите как admin на http://АДРЕС:8081 и смените пароль.
 
@@ -21,3 +21,4 @@
 
 ## Проверка
 В Actions просмотрите вывод dpkg -I, список файлов и apt-cache policy. В Nexus → Browse → syspulse проверьте пакет и индексы stable/main. В новом ubuntu:22.04 workflow устанавливает точную версию через APT, сверяет SHA-256 бинарника и ожидает строку syspulse 1.2.0. Пакет хранится в артефакте syspulse-deb семь дней. Для сдачи приложите логи двух успешных запусков и снимок Nexus.
+
