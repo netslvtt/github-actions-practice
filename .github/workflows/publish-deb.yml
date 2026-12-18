@@ -19,15 +19,17 @@ jobs:
           go-version: '1.23.6'
           cache: false
       - name: Cross-compile Linux amd64
-        shell: bash
+        shell: cmd
         env:
           GOOS: linux
           GOARCH: amd64
           CGO_ENABLED: '0'
         run: |
-          set -eu
           go build -trimpath -o syspulse main.go
-          sha256sum syspulse | tee syspulse.sha256
+          if errorlevel 1 exit /b 1
+          "%ProgramFiles%\Git\usr\bin\sha256sum.exe" syspulse > syspulse.sha256
+          if errorlevel 1 exit /b 1
+          type syspulse.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: linux-amd64
@@ -72,5 +74,6 @@ jobs:
           retention-days: 7
       - name: Publish and install twice
         run: bash verify.sh
+
 
 
