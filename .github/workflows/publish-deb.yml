@@ -7,19 +7,50 @@ permissions:
   contents: read
 concurrency: syspulse-apt
 jobs:
-  publish:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+  build:
+    runs-on: [self-hosted, Windows, X64, syspulse]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23.6'
           cache: false
-      - name: Build
+      - name: Cross-compile Linux amd64
+        shell: powershell
+        env:
+          GOOS: linux
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+        run: |
+          go build -trimpath -o syspulse main.go
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          (Get-FileHash syspulse).Hash.ToLower() + '  syspulse' | Set-Content -Encoding ascii syspulse.sha256
+          Get-Content syspulse.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-amd64
+          path: |
+            syspulse
+            syspulse.sha256
+          retention-days: 7
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-amd64
+      - name: Check self-hosted binary
         run: |
           set -eu
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o syspulse main.go
+          sed -i 's/\r$//' syspulse.sha256
+          sha256sum -c syspulse.sha256
+          chmod +x syspulse
           version=$(awk -F'"' '/^const Version = / {print $2}' main.go)
           test "$(./syspulse --version)" = "syspulse $version"
           echo "VER=$version" >> "$GITHUB_ENV"
@@ -42,3 +73,4 @@ jobs:
           retention-days: 7
       - name: Publish and install twice
         run: bash verify.sh
+
